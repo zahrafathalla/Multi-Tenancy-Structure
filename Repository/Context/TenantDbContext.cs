@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using MultiTenancy.Data.Entities;
+using MultiTenancy.Core.Entities.Tenants;
 
 namespace MultiTenancy.Repository.Context
 {

@@ -1,5 +1,6 @@
 ﻿using MultiTenancy.Repository;
 using MultiTenancy.Repository.Context;
+using System.IdentityModel.Tokens.Jwt;
 
 namespace MultiTenancy.Middlewares
 {
@@ -14,18 +15,39 @@ namespace MultiTenancy.Middlewares
 
         public async Task InvokeAsync(HttpContext context, ITenantProvider tenantProvider, MasterDbContext masterDb)
         {
-            if (context.Request.Headers.TryGetValue("X-Tenant-ID", out var tenantIdValue)
-                && int.TryParse(tenantIdValue, out var tenantId))
+            var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
+
+            if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
-                var tenant = await masterDb.Tenants.FindAsync(tenantId);
-                if (tenant != null)
+                var token = authHeader.Substring("Bearer ".Length).Trim();
+                var handler = new JwtSecurityTokenHandler();
+
+                if (handler.CanReadToken(token))
                 {
-                    tenantProvider.SetTenant(tenant.ConnectionString);
+                    var jwtToken = handler.ReadJwtToken(token);
+
+                    var tenantIdentifier = jwtToken.Claims
+                        .FirstOrDefault(c => c.Type == "TenantIdentifier")?.Value;
+
+                    if (!string.IsNullOrEmpty(tenantIdentifier))
+                    {
+                        var tenant = masterDb.Tenants.FirstOrDefault(t => t.Identifier == tenantIdentifier && !t.IsDeleted);
+
+                        if (tenant != null)
+                        {
+                            tenantProvider.SetTenant(tenant.ConnectionString);
+                        }
+                        else
+                        {
+                            throw new UnauthorizedAccessException("Tenant not found or inactive.");
+                        }
+                    }
                 }
             }
 
             await _next(context);
         }
     }
-
 }
+
+

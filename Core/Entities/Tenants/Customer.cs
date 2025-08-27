@@ -1,4 +1,4 @@
-﻿namespace MultiTenancy.Data.Entities
+﻿namespace MultiTenancy.Core.Entities.Tenants
 {
     public class Customer
     {
